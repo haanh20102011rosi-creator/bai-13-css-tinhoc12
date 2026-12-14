@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tin học 12 | Bài 13: Khái niệm và vai trò của CSS - Lớp học số 4.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['Fira Code', 'monospace'],
+          },
+          colors: {
+            cyber: {
+              bg: '#0B1120',
+              card: '#111827',
+              border: '#1E293B',
+              accent: '#38BDF8',
+              purple: '#A855F7',
+              emerald: '#10B981',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Tùy chỉnh thanh cuộn và hiệu ứng chuyển động mượt mà */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    .glass-panel {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(56, 189, 248, 0.25); }
+      50% { box-shadow: 0 0 28px rgba(168, 85, 247, 0.45); }
+    }
+    .glow-active { animation: pulseGlow 2.5s infinite; }
+
+    /* Thanh trượt so sánh Before/After */
+    .compare-container {
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+    .compare-overlay {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      overflow: hidden;
+      border-right: 3px solid #38BDF8;
+    }
+
+    /* Hiệu ứng Thẻ ghi nhớ lật 3D (Flashcards) cho Tab 6 */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.65s cubic-bezier(0.4, 0.2, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .flashcard.flipped .flashcard-inner {
+      transform: rotateY(180deg);
+    }
+    .flashcard-front, .flashcard-back {
+      position: absolute;
+      inset: 0;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 1rem;
+    }
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Định dạng khi in phiếu tổng kết bài học */
+    @media print {
+      header, nav, footer, #toast-container, .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      #tab-content-6 {
+        display: block !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-cyber-bg dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-300">
+
+  <!-- HỆ THỐNG THÔNG BÁO TOAST (THAY THẾ ALERT) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MODAL QUAY SỐ GỌI NGẪU NHIÊN -->
+  <div id="wheel-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center relative">
+      <button onclick="closeWheelModal()" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500 hover:text-white flex items-center justify-center transition">
+        ✕
+      </button>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 text-sky-500 text-xs font-semibold mb-3">
+        <span>🎲</span> VÒNG QUAY MAY MẮN LỚP HỌC 4.0
+      </div>
+      <h3 class="text-xl font-bold mb-2">Gọi Nhóm / Học Sinh Tương Tác</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-5">Nhấn nút quay để chọn ngẫu nhiên nhóm hoặc thành viên trả lời câu hỏi!</p>
+
+      <div class="flex justify-center gap-2 mb-4">
+        <button onclick="setWheelMode('group')" id="btn-mode-group" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white">Chọn Nhóm (1-4)</button>
+        <button onclick="setWheelMode('student')" id="btn-mode-student" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Chọn Mã Số HS (01-40)</button>
+      </div>
+
+      <div id="wheel-display" class="my-5 py-8 px-4 rounded-2xl bg-gradient-to-br from-sky-500/10 via-purple-500/10 to-emerald-500/10 border-2 border-dashed border-sky-400/50">
+        <div id="wheel-result" class="text-3xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-purple-500 tracking-wide">
+          SẴN SÀNG QUAY
+        </div>
+        <div id="wheel-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-2">Nhấn "Bắt đầu quay" bên dưới</div>
+      </div>
+
+      <div class="flex gap-3 justify-center">
+        <button id="spin-btn" onclick="spinRandom()" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold shadow-lg shadow-sky-500/25 transition transform active:scale-95">
+          🚀 Bắt đầu quay
+        </button>
+        <button id="reward-spin-btn" onclick="rewardSelectedGroup()" class="hidden py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold shadow-lg transition">
+          +10đ Nhóm này
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. SMART CLASSROOM HEADER (THANH ĐIỀU HƯỚNG LỚP HỌC SỐ) -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 glass-panel border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5">
+      <!-- Hàng trên: Thông tin bài học + Công cụ điều phối -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Logo & Tên bài học -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-purple-600 flex items-center justify-center text-white font-mono font-bold text-lg shadow-md">
+            &lt;/&gt;
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                Tin học 12 • KNTT
+              </span>
+              <span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">Chủ đề 4: Giải quyết vấn đề với sự trợ giúp của máy tính</span>
+            </div>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Bài 13: Khái niệm và vai trò của CSS
+            </h1>
+          </div>
+        </div>
+
+        <!-- Bảng điều khiển Lớp học số: Vai trò, Timer, Quay số, Theme -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Chế độ đóng vai -->
+          <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <button onclick="setRole('teacher')" id="role-teacher" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white transition">
+              👨‍🏫 Giáo viên
+            </button>
+            <button onclick="setRole('student')" id="role-student" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition">
+              🎓 Học sinh
+            </button>
+          </div>
+
+          <!-- Đồng hồ bấm giờ lớp học -->
+          <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <span class="text-xs">⏱️</span>
+            <span id="timer-display" class="font-mono font-bold text-sm text-amber-500 min-w-[46px] text-center">05:00</span>
+            <button onclick="toggleTimer()" id="timer-toggle-btn" title="Bắt đầu / Tạm dừng" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-emerald-500">
+              ▶
+            </button>
+            <button onclick="cycleTimerPreset()" title="Đổi thời gian (3p / 5p / 10p)" class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] text-slate-400">
+              ↻
+            </button>
+          </div>
+
+          <!-- Nút Quay số ngẫu nhiên -->
+          <button onclick="openWheelModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
+            <span>🎲</span> <span class="hidden md:inline">Quay số</span>
+          </button>
+
+          <!-- Nút chuyển Dark/Light Mode -->
+          <button onclick="toggleTheme()" title="Chuyển giao diện Sáng/Tối" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-sm hover:border-sky-400 transition">
+            <span id="theme-icon">☀️</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hàng dưới: Bảng điểm thi đua 4 nhóm trực tuyến -->
+      <div class="mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 overflow-x-auto pb-1">
+        <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+          <span>🏆</span> <span class="hidden sm:inline">Thi đua nhóm:</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2 flex-1 min-w-[340px]" id="scoreboard-bar">
+          <!-- Render bằng JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Thanh điều hướng 6 Tab học tập -->
+    <nav class="bg-slate-100/80 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 flex overflow-x-auto gap-1 py-1.5">
+        <button onclick="switchTab(1)" id="tab-btn-1" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-2 bg-sky-500 text-white shadow-sm transition">
+          <span>1.</span> Khởi động & Trực quan
+        </button>
+        <button onclick="switchTab(2)" id="tab-btn-2" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+          <span>2.</span> Kiến thức trọng tâm
+        </button>
+        <button onclick="switchTab(3)" id="tab-btn-3" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+          <span>3.</span> Thảo luận 4 Nhóm
+          <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500/20 text-amber-500 font-bold">Hot</span>
+        </button>
+        <button onclick="switchTab(4)" id="tab-btn-4" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+          <span>4.</span> Phòng Lab Thực hành
+        </button>
+        <button onclick="switchTab(5)" id="tab-btn-5" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+          <span>5.</span> Đấu trường Quiz
+        </button>
+        <button onclick="switchTab(6)" id="tab-btn-6" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+          <span>6.</span> Tổng kết bài học
+          <span class="px-1.5 py-0.5 text-[10px] rounded-full bg-emerald-500/20 text-emerald-500 font-bold">Mới</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- NỘI DUNG CHÍNH -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: KHỞI ĐỘNG & TRẢI NGHIỆM TRỰC QUAN (BEFORE VS AFTER CSS)         -->
+    <!-- ===================================================================== -->
+    <section id="tab-content-1" class="tab-section space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-sky-500/15 text-sky-500 text-xs font-bold mb-2">
+              HOẠT ĐỘNG 1: KHỞI ĐỘNG & ĐẶT VẤN ĐỀ
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold">Sức mạnh biến hóa của CSS trên trang web</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              Quan sát trang web <strong>"Lịch sử phát triển HTML"</strong> (giáo án SGK). Kéo thanh trượt hoặc bật/tắt CSS để thấy sự khác biệt giữa HTML thuần và HTML kết hợp CSS!
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="setCompareSlider(0)" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold transition">
+              Xem Hình 2 (Có CSS)
+            </button>
+            <button onclick="setCompareSlider(100)" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition">
+              Xem Hình 1 (Chưa CSS)
+            </button>
+          </div>
+        </div>
+
+        <!-- Khu vực so sánh tương tác Before / After -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <!-- Cột mã nguồn đối chiếu -->
+          <div class="lg:col-span-5 bg-slate-950 text-slate-100 rounded-2xl p-4 font-mono text-xs sm:text-sm border border-slate-800 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                  <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                  <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                  <span class="ml-2 text-slate-400 text-xs">lich-su-html.html</span>
+                </div>
+                <span id="code-badge-mode" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[11px] font-bold">
+                  + Đã thêm thẻ &lt;style&gt;
+                </span>
+              </div>
+              <pre class="overflow-x-auto leading-relaxed"><code>&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+  &lt;title&gt;Lịch sử phát triển HTML&lt;/title&gt;
+<span id="highlight-css-block" class="bg-sky-500/20 border-l-2 border-sky-400 block px-2 py-1 my-1 rounded-r text-sky-300">  &lt;style&gt;
+    h1 { <span class="text-rose-400">color: red;</span> }
+    h1 { <span class="text-amber-300">border: 2px solid blue;</span> }
+    p  { <span class="text-emerald-400">text-indent: 15px;</span> }
+  &lt;/style&gt;</span>&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Lịch sử phát triển HTML&lt;/h1&gt;
+  &lt;p&gt;Các chuẩn HTML của trang web hiện nay được nhà vật lí Tim Berners-Lee đưa ra lần đầu tiên vào những năm 1990 của thế kỉ XX tại trung tâm vật lí hạt nhân CERN.&lt;/p&gt;
+  &lt;p&gt;Ý tưởng ban đầu của Berners-Lee là muốn thiết lập một chuẩn chung để thể hiện và chia sẻ các văn bản có thể trao đổi bên trong cơ quan CERN.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
+              <span>💡 Chỉ thêm 5 dòng CSS, giao diện thay đổi hoàn toàn!</span>
+            </div>
+          </div>
+
+          <!-- Cột trình duyệt mô phỏng với thanh trượt so sánh -->
+          <div class="lg:col-span-7 flex flex-col">
+            <div class="bg-slate-200 dark:bg-slate-800 px-4 py-2.5 rounded-t-2xl border border-b-0 border-slate-300 dark:border-slate-700 flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs font-mono text-slate-600 dark:text-slate-300">
+                <span>🌐</span> <span>http://localhost/lich-su-html.html</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <label for="compare-range" class="text-xs font-semibold text-sky-600 dark:text-sky-400">Kéo so sánh:</label>
+                <input id="compare-range" type="range" min="0" max="100" value="50" oninput="setCompareSlider(this.value)" class="w-24 sm:w-32 accent-sky-500 cursor-pointer" />
+              </div>
+            </div>
+
+            <!-- Khung Viewport so sánh -->
+            <div id="compare-box" class="compare-container flex-1 min-h-[320px] bg-white text-black rounded-b-2xl border border-slate-300 dark:border-slate-700 shadow-inner">
+              <!-- LỚP DƯỚI: HÌNH 2 (ĐÃ CÓ CSS) -->
+              <div class="p-6 sm:p-8 h-full bg-white">
+                <span class="inline-block px-2 py-0.5 mb-3 text-[11px] font-sans font-bold bg-emerald-100 text-emerald-800 rounded">
+                  HÌNH 2: ĐÃ ÁP DỤNG CSS
+                </span>
+                <h1 style="color: red; border: 2px solid blue; padding: 6px 10px; font-size: 26px; font-weight: bold; font-family: 'Times New Roman', serif; margin-bottom: 14px;">
+                  Lịch sử phát triển HTML
+                </h1>
+                <p style="text-indent: 15px; font-family: 'Times New Roman', serif; font-size: 17px; line-height: 1.5; margin-bottom: 12px;">
+                  Các chuẩn HTML của trang web hiện nay được nhà vật lí Tim Berners-Lee đưa ra lần đầu tiên vào những năm 1990 của thế kỉ XX tại trung tâm vật lí hạt nhân CERN.
+                </p>
+                <p style="text-indent: 15px; font-family: 'Times New Roman', serif; font-size: 17px; line-height: 1.5;">
+                  Ý tưởng ban đầu của Berners-Lee là muốn thiết lập một chuẩn chung để thể hiện và chia sẻ các văn bản có thể trao đổi bên trong cơ quan CERN.
+                </p>
+              </div>
+
+              <!-- LỚP TRÊN: HÌNH 1 (CHƯA CÓ CSS) -->
+              <div id="compare-before" class="compare-overlay bg-slate-50" style="width: 50%;">
+                <div class="p-6 sm:p-8 h-full min-w-[320px] sm:min-w-[540px]">
+                  <span class="inline-block px-2 py-0.5 mb-3 text-[11px] font-sans font-bold bg-slate-200 text-slate-700 rounded">
+                    HÌNH 1: HTML THUẦN (CHƯA CSS)
+                  </span>
+                  <h1 style="color: black; font-size: 26px; font-weight: bold; font-family: 'Times New Roman', serif; margin-bottom: 14px;">
+                    Lịch sử phát triển HTML
+                  </h1>
+                  <p style="font-family: 'Times New Roman', serif; font-size: 17px; line-height: 1.5; margin-bottom: 12px;">
+                    Các chuẩn HTML của trang web hiện nay được nhà vật lí Tim Berners-Lee đưa ra lần đầu tiên vào những năm 1990 của thế kỉ XX tại trung tâm vật lí hạt nhân CERN.
+                  </p>
+                  <p style="font-family: 'Times New Roman', serif; font-size: 17px; line-height: 1.5;">
+                    Ý tưởng ban đầu của Berners-Lee là muốn thiết lập một chuẩn chung để thể hiện và chia sẻ các văn bản có thể trao đổi bên trong cơ quan CERN.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Câu hỏi thảo luận nhanh đầu giờ -->
+        <div class="mt-6 p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <span class="text-2xl">🤔</span>
+            <div>
+              <h4 class="font-bold text-sm text-sky-600 dark:text-sky-400">Câu hỏi gợi mở tư duy:</h4>
+              <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-0.5">
+                Nếu trang web có 50 thẻ <code class="font-mono text-sky-500">&lt;h1&gt;</code> và 200 thẻ <code class="font-mono text-sky-500">&lt;p&gt;</code>, nếu chỉ dùng thuộc tính HTML thuần túy thì việc định dạng sẽ gặp khó khăn gì?
+              </p>
+            </div>
+          </div>
+          <button onclick="switchTab(2)" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shrink-0 transition">
+            Khám phá câu trả lời →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: KIẾN THỨC TRỌNG TÂM TƯƠNG TÁC                                  -->
+    <!-- ===================================================================== -->
+    <section id="tab-content-2" class="tab-section hidden space-y-6">
+      <!-- MỤC 1: KHÁI NIỆM MẪU ĐỊNH DẠNG CSS -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-8 h-8 rounded-lg bg-sky-500 text-white font-bold flex items-center justify-center">1</span>
+          <h2 class="text-lg sm:text-xl font-extrabold">Khái niệm mẫu định dạng CSS</h2>
+        </div>
+
+        <div class="p-4 rounded-xl bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 border border-sky-500/30 mb-5">
+          <p class="text-sm sm:text-base leading-relaxed">
+            <strong class="text-sky-500">CSS (Cascading Style Sheets)</strong> là tập hợp các mẫu định dạng viết <strong>độc lập</strong> với mã nguồn HTML của trang web và dùng để định dạng cho các phần tử HTML tương ứng.
+          </p>
+        </div>
+
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">3 Đặc điểm cốt lõi của CSS</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-sky-400 transition">
+            <div class="text-2xl mb-2">🧩</div>
+            <h4 class="font-bold text-sm mb-1">1. Ngôn ngữ riêng độc lập</h4>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              CSS có cú pháp riêng biệt, độc lập hoàn toàn với các thẻ đánh dấu của HTML.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-purple-400 transition">
+            <div class="text-2xl mb-2">♻️</div>
+            <h4 class="font-bold text-sm mb-1">2. Định nghĩa 1 lần, dùng nhiều lần</h4>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Thiết lập một mẫu quy tắc duy nhất và áp dụng tự động cho hàng loạt phần tử hoặc nhiều trang web.
+            </p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 transition">
+            <div class="text-2xl mb-2">⚖️</div>
+            <h4 class="font-bold text-sm mb-1">3. Tách biệt Nội dung & Hình thức</h4>
+            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              HTML lo cấu trúc & nội dung; CSS chuyên trách bố cục, màu sắc và thẩm mỹ trình bày.
+            </p>
+          </div>
+        </div>
+
+        <!-- Check-point nhanh Mục 1 -->
+        <div class="mt-5 p-4 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+          <div class="text-xs font-bold text-amber-500 mb-2">⚡ KIỂM TRA NHANH (SGK):</div>
+          <p class="text-sm font-semibold mb-3">Các mẫu định dạng CSS thường được mô tả như thế nào?</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="quick-q1">
+            <button onclick="checkQuickQ1('A', this)" class="p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-left text-xs font-medium hover:border-sky-400 transition">
+              A. Trong một bảng HTML
+            </button>
+            <button onclick="checkQuickQ1('B', this)" class="p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-left text-xs font-medium hover:border-sky-400 transition">
+              B. Bắt buộc viết trên một hàng
+            </button>
+            <button onclick="checkQuickQ1('C', this)" class="p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-left text-xs font-medium hover:border-sky-400 transition">
+              C. Có thể viết trên nhiều hàng
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MỤC 2: CẤU TRÚC CSS & THUỘC TÍNH CƠ BẢN -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-8 h-8 rounded-lg bg-purple-600 text-white font-bold flex items-center justify-center">2</span>
+          <h2 class="text-lg sm:text-xl font-extrabold">Cấu trúc tổng quát & Thuộc tính CSS cơ bản</h2>
+        </div>
+
+        <!-- Sơ đồ giải phẫu cú pháp tương tác -->
+        <div class="bg-slate-950 rounded-2xl p-5 border border-slate-800 mb-6">
+          <div class="text-xs text-slate-400 mb-3 text-center">Nhấn vào từng thành phần của cú pháp CSS bên dưới để xem giải thích chi tiết:</div>
+          <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 font-mono text-lg sm:text-2xl font-bold my-4">
+            <button onclick="showSyntaxInfo('selector')" class="px-4 py-2.5 rounded-xl bg-sky-500/20 border-2 border-sky-400 text-sky-300 hover:bg-sky-500/30 transition">
+              h1, h2, h3
+            </button>
+            <span class="text-slate-400">{</span>
+            <div onclick="showSyntaxInfo('declaration')" class="flex flex-wrap items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-500/20 border-2 border-purple-400 cursor-pointer hover:bg-purple-500/30 transition">
+              <span class="text-rose-400">color</span>
+              <span class="text-white">:</span>
+              <span class="text-emerald-400">red</span>
+              <span class="text-amber-400">;</span>
+              <span class="text-rose-400 ml-2">border</span>
+              <span class="text-white">:</span>
+              <span class="text-emerald-400">2px solid blue</span>
+              <span class="text-amber-400">;</span>
+            </div>
+            <span class="text-slate-400">}</span>
+          </div>
+
+          <div id="syntax-detail-box" class="mt-4 p-3.5 rounded-xl bg-slate-900 border border-slate-700 text-xs sm:text-sm text-slate-300">
+            <strong class="text-sky-400">📌 Bộ chọn (Selector):</strong> Là tên thẻ HTML (ví dụ <code class="text-amber-300">h1</code>) hoặc danh sách nhiều thẻ cách nhau bởi dấu phẩy (<code class="text-amber-300">h1, h2, h3</code>) sẽ được áp dụng định dạng.<br/>
+            <strong class="text-purple-400 mt-1 inline-block">📌 Vùng mô tả (Declaration block):</strong> Đặt trong cặp ngoặc nhọn <code class="text-amber-300">{ ... }</code>, gồm một hoặc nhiều cặp <code class="text-rose-400">thuộc tính</code> : <code class="text-emerald-400">giá trị</code>; phân cách nhau bởi dấu chấm phẩy (<code class="text-amber-300">;</code>).
+          </div>
+        </div>
+
+        <!-- Bảng thử nghiệm trực tiếp các thuộc tính CSS trong SGK -->
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+          🧪 Phòng thí nghiệm tương tác các thuộc tính CSS trong bài học
+        </h3>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Bộ điều khiển thuộc tính -->
+          <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+            <div>
+              <label class="font-mono font-bold text-sky-500 block mb-1">color (Màu chữ):</label>
+              <select id="prop-color" onchange="updatePropSandbox()" class="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="blue">blue (Xanh dương)</option>
+                <option value="red">red (Đỏ)</option>
+                <option value="green">green (Xanh lá)</option>
+                <option value="#7c3aed">#7c3aed (Tím công nghệ)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-mono font-bold text-sky-500 block mb-1">background-color (Màu nền):</label>
+              <select id="prop-bg" onchange="updatePropSandbox()" class="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="powderblue">powderblue (Xanh phấn)</option>
+                <option value="#fef3c7">#fef3c7 (Vàng kem)</option>
+                <option value="#f1f5f9">#f1f5f9 (Xám sáng)</option>
+                <option value="#dcfce7">#dcfce7 (Xanh bạc hà)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-mono font-bold text-sky-500 block mb-1">font-family (Phông chữ):</label>
+              <select id="prop-font" onchange="updatePropSandbox()" class="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="Tahoma, sans-serif">Tahoma</option>
+                <option value="'Times New Roman', serif">Times New Roman</option>
+                <option value="'Fira Code', monospace">Fira Code (Monospace)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-mono font-bold text-sky-500 block mb-1">font-size (Cỡ chữ):</label>
+              <select id="prop-size" onchange="updatePropSandbox()" class="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="22px">22px</option>
+                <option value="26px" selected>26px</option>
+                <option value="32px">32px</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-mono font-bold text-sky-500 block mb-1">border-style (Kiểu viền):</label>
+              <select id="prop-border-style" onchange="updatePropSandbox()" class="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="solid">solid (Nét liền đậm)</option>
+                <option value="dotted">dotted (Nét chấm tròn)</option>
+                <option value="dashed">dashed (Nét đứt)</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-mono font-bold text-sky-500 block mb-1">border-color (Màu viền):</label>
+              <select id="prop-border-color" onchange="updatePropSandbox()" class="w-full p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                <option value="blue">blue</option>
+                <option value="red">red</option>
+                <option value="green">green</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Kết quả hiển thị & mã sinh tự động -->
+          <div class="lg:col-span-6 flex flex-col justify-between gap-3">
+            <div class="p-4 rounded-xl bg-white border-2 border-slate-300 dark:border-slate-700 flex items-center justify-center min-h-[120px]">
+              <div id="prop-preview-box" style="color: blue; background-color: powderblue; font-family: Tahoma, sans-serif; font-size: 26px; border-style: solid; border-width: 3px; border-color: blue; padding: 14px 20px; border-radius: 8px; font-weight: bold;">
+                Tin học 12 - Định dạng CSS
+              </div>
+            </div>
+            <pre id="prop-generated-code" class="p-3 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs overflow-x-auto border border-slate-800">h1 {
+  color: blue;
+  background-color: powderblue;
+  font-family: Tahoma;
+  font-size: 26px;
+  border-style: solid;
+  border-color: blue;
+}</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- MỤC 3: VAI TRÒ VÀ Ý NGHĨA CỦA CSS -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold flex items-center justify-center">3</span>
+          <h2 class="text-lg sm:text-xl font-extrabold">Vai trò và ý nghĩa của CSS</h2>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
+          <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-center">
+            <div class="text-xl mb-1">🎯</div>
+            <div class="font-bold text-xs sm:text-sm text-sky-500">Chuyên nghiệp</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Tách bạch nội dung & hình thức</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-center">
+            <div class="text-xl mb-1">🔗</div>
+            <div class="font-bold text-xs sm:text-sm text-purple-500">Thống nhất</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Đồng bộ toàn bộ trang & website</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-center">
+            <div class="text-xl mb-1">⚡</div>
+            <div class="font-bold text-xs sm:text-sm text-amber-500">Nhanh chóng</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Thiết lập 1 lần, dùng nhiều lần</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center">
+            <div class="text-xl mb-1">🛠️</div>
+            <div class="font-bold text-xs sm:text-sm text-emerald-500">Thuận tiện</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Thiết kế CSS hoàn toàn độc lập</p>
+          </div>
+          <div class="col-span-2 sm:col-span-1 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-center">
+            <div class="text-xl mb-1">🔄</div>
+            <div class="font-bold text-xs sm:text-sm text-rose-500">Dễ bảo trì</div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Sửa giao diện không ảnh hưởng HTML</p>
+          </div>
+        </div>
+
+        <!-- Giải thích mẫu lệnh từ Slide 22 -->
+        <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div>
+            <div class="text-xs text-slate-400 mb-1">📖 Bài tập giải mã cú pháp (Slide 22):</div>
+            <code class="font-mono text-sm sm:text-base text-amber-300 font-bold">h1, h2, h3 { border: 2px solid red; }</code>
+            <p id="decode-answer" class="hidden text-xs sm:text-sm text-emerald-400 mt-2">
+              ✅ <strong>Giải thích:</strong> Thiết lập định dạng chung cho tất cả các phần tử <code class="underline">h1</code>, <code class="underline">h2</code> và <code class="underline">h3</code> có khung viền màu đỏ (<code class="text-rose-400">red</code>), nét liền (<code class="text-sky-400">solid</code>) với độ dày khung viền là <code class="text-amber-300">2 pixel</code>.
+            </p>
+          </div>
+          <button onclick="document.getElementById('decode-answer').classList.toggle('hidden')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition">
+            Xem / Ẩn giải thích
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: THẢO LUẬN NHÓM THÔNG MINH (4 TRẠM NHIỆM VỤ CHUYÊN BIỆT)         -->
+    <!-- ===================================================================== -->
+    <section id="tab-content-3" class="tab-section hidden space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-purple-500/15 text-purple-500 text-xs font-bold mb-2">
+              HOẠT ĐỘNG NHÓM 4.0 • CÁC CÁCH THIẾT LẬP CSS
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold">Trạm Thảo Luận & Thực Hành 4 Nhóm</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              Mỗi nhóm hoàn thành nhiệm vụ trên phiếu học tập số bên dưới. Nhấn <strong>"Nộp bài & Chấm điểm"</strong> hoặc mở khóa <strong>"Đáp án chuẩn"</strong> để báo cáo trước lớp!
+            </p>
+          </div>
+          <button onclick="toggleSummaryTable()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-purple-600 hover:opacity-95 text-white text-xs font-bold shadow-md shrink-0 transition">
+            📊 Bảng tổng hợp 3 loại CSS
+          </button>
+        </div>
+
+        <!-- Lưới 4 Trạm Nhiệm Vụ của 4 Nhóm -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          <!-- ================= NHÓM 1: CSS TRONG (INTERNAL CSS) ================= -->
+          <div class="rounded-2xl border-2 border-sky-500/40 bg-slate-50/70 dark:bg-slate-950/60 p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-extrabold">NHÓM 1 • CSS TRONG (Internal CSS)</span>
+                <span id="g1-status" class="text-xs font-semibold text-slate-400">Đang thảo luận...</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">
+                Nhiệm vụ: Tìm hiểu về <strong>Vị trí đặt</strong>, <strong>Phạm vi áp dụng</strong> và <strong>Ưu / Nhược điểm</strong> của CSS trong.
+              </p>
+
+              <!-- Form tương tác phiếu thảo luận Nhóm 1 -->
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="font-bold text-sky-500 block mb-1">1. Vị trí đặt mã CSS trong:</label>
+                  <select id="g1-pos" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                    <option value="">-- Chọn vị trí đặt đúng --</option>
+                    <option value="correct">Đặt giữa cặp thẻ &lt;style&gt; bên trong phần tử &lt;head&gt; của tệp HTML</option>
+                    <option value="wrong1">Đặt trong tệp .css riêng biệt bên ngoài tệp HTML</option>
+                    <option value="wrong2">Đặt trực tiếp trong thuộc tính style của từng thẻ mở HTML</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-sky-500 block mb-1">2. Phạm vi áp dụng:</label>
+                  <select id="g1-scope" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                    <option value="">-- Chọn phạm vi áp dụng --</option>
+                    <option value="wrong1">Chỉ áp dụng cho duy nhất 1 thẻ HTML</option>
+                    <option value="correct">Áp dụng cho toàn bộ trang web (tệp HTML) có chứa CSS đó</option>
+                    <option value="wrong2">Áp dụng đồng thời cho hàng trăm trang web khác nhau</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-sky-500 block mb-1">3. Ý kiến bổ sung về Ưu / Nhược điểm của Nhóm 1:</label>
+                  <textarea id="g1-note" rows="2" placeholder="Nhập tóm tắt ưu điểm và nhược điểm của CSS trong..." class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-sky-500"></textarea>
+                </div>
+              </div>
+
+              <!-- Đáp án chuẩn Nhóm 1 (Ẩn mặc định) -->
+              <div id="g1-answer" class="hidden mt-4 p-3.5 rounded-xl bg-sky-500/15 border border-sky-500/40 text-xs space-y-1.5">
+                <div class="font-bold text-sky-500">✅ ĐÁP ÁN CHUẨN NHÓM 1 (CSS TRONG):</div>
+                <p><strong>• Vị trí đặt:</strong> Đặt giữa cặp thẻ <code class="font-mono">&lt;style&gt;...&lt;/style&gt;</code> bên trong phần tử <code class="font-mono">&lt;head&gt;</code> của tệp HTML.</p>
+                <p><strong>• Phạm vi áp dụng:</strong> Áp dụng cho toàn bộ trang web hiện tại có chứa mã CSS đó.</p>
+                <p><strong>• Ưu điểm:</strong> Tạo và chỉnh sửa nhanh, định dạng đồng nhất trong 1 trang web, không cần thêm tệp phụ.</p>
+                <p><strong>• Nhược điểm:</strong> Khó tái sử dụng cho nhiều trang web khác nhau (phải sao chép lại nếu nhiều trang).</p>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+              <button onclick="submitTheoryGroup(1)" class="flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition">
+                📤 Nộp bài Nhóm 1
+              </button>
+              <button onclick="document.getElementById('g1-answer').classList.toggle('hidden')" class="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold transition">
+                👁️ Đáp án chuẩn
+              </button>
+            </div>
+          </div>
+
+          <!-- ================= NHÓM 2: CSS NGOÀI (EXTERNAL CSS) ================= -->
+          <div class="rounded-2xl border-2 border-purple-500/40 bg-slate-50/70 dark:bg-slate-950/60 p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-3 py-1 rounded-lg bg-purple-600 text-white text-xs font-extrabold">NHÓM 2 • CSS NGOÀI (External CSS)</span>
+                <span id="g2-status" class="text-xs font-semibold text-slate-400">Đang thảo luận...</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">
+                Nhiệm vụ: Tìm hiểu về <strong>Vị trí đặt</strong>, <strong>Phạm vi áp dụng</strong> và <strong>Ưu / Nhược điểm</strong> của CSS ngoài.
+              </p>
+
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="font-bold text-purple-500 block mb-1">1. Vị trí đặt & Cách kết nối CSS ngoài:</label>
+                  <select id="g2-pos" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                    <option value="">-- Chọn vị trí đặt đúng --</option>
+                    <option value="wrong1">Đặt trong thẻ &lt;body&gt; của trang HTML</option>
+                    <option value="correct">Đặt trong tệp .css riêng biệt, liên kết qua thẻ &lt;link&gt; hoặc @import</option>
+                    <option value="wrong2">Đặt trong thuộc tính style của thẻ &lt;html&gt;</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-purple-500 block mb-1">2. Phạm vi áp dụng:</label>
+                  <select id="g2-scope" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                    <option value="">-- Chọn phạm vi áp dụng --</option>
+                    <option value="correct">Áp dụng cho nhiều trang web (tất cả trang có liên kết tới tệp .css)</option>
+                    <option value="wrong1">Chỉ áp dụng cho tiêu đề h1</option>
+                    <option value="wrong2">Chỉ áp dụng cho 1 đoạn văn bản duy nhất</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-purple-500 block mb-1">3. Ý kiến bổ sung về Ưu / Nhược điểm của Nhóm 2:</label>
+                  <textarea id="g2-note" rows="2" placeholder="Nhập tóm tắt ưu điểm và nhược điểm của CSS ngoài..." class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-purple-500"></textarea>
+                </div>
+              </div>
+
+              <div id="g2-answer" class="hidden mt-4 p-3.5 rounded-xl bg-purple-500/15 border border-purple-500/40 text-xs space-y-1.5">
+                <div class="font-bold text-purple-400">✅ ĐÁP ÁN CHUẨN NHÓM 2 (CSS NGOÀI):</div>
+                <p><strong>• Vị trí đặt:</strong> Đặt trong tệp <code class="font-mono">.css</code> riêng biệt bên ngoài tệp HTML; liên kết trong <code class="font-mono">&lt;head&gt;</code> bằng <code class="font-mono">&lt;link rel="stylesheet" href="styles.css"&gt;</code> hoặc <code class="font-mono">@import</code>.</p>
+                <p><strong>• Phạm vi áp dụng:</strong> Áp dụng đồng thời cho nhiều trang web / toàn bộ website.</p>
+                <p><strong>• Ưu điểm:</strong> Chỉnh sửa cực nhanh, đồng bộ toàn website, tách biệt hoàn toàn mã HTML và CSS.</p>
+                <p><strong>• Nhược điểm:</strong> Cần quản lý thêm tệp .css và phụ thuộc vào đường dẫn liên kết tệp.</p>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+              <button onclick="submitTheoryGroup(2)" class="flex-1 py-2 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition">
+                📤 Nộp bài Nhóm 2
+              </button>
+              <button onclick="document.getElementById('g2-answer').classList.toggle('hidden')" class="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold transition">
+                👁️ Đáp án chuẩn
+              </button>
+            </div>
+          </div>
+
+          <!-- ================= NHÓM 3: CSS NỘI TUYẾN (INLINE CSS) ================= -->
+          <div class="rounded-2xl border-2 border-amber-500/40 bg-slate-50/70 dark:bg-slate-950/60 p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">NHÓM 3 • CSS NỘI TUYẾN (Inline CSS)</span>
+                <span id="g3-status" class="text-xs font-semibold text-slate-400">Đang thảo luận...</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">
+                Nhiệm vụ: Tìm hiểu về <strong>Vị trí đặt</strong>, <strong>Phạm vi áp dụng</strong> và <strong>Ưu / Nhược điểm</strong> của CSS nội tuyến.
+              </p>
+
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="font-bold text-amber-500 block mb-1">1. Vị trí đặt mã CSS nội tuyến:</label>
+                  <select id="g3-pos" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                    <option value="">-- Chọn vị trí đặt đúng --</option>
+                    <option value="wrong1">Đặt giữa cặp thẻ &lt;style&gt; trong &lt;head&gt;</option>
+                    <option value="wrong2">Đặt ở cuối tệp HTML sau thẻ &lt;/html&gt;</option>
+                    <option value="correct">Đặt trực tiếp bên trong thẻ mở HTML thông qua thuộc tính style="..."</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-amber-500 block mb-1">2. Phạm vi áp dụng:</label>
+                  <select id="g3-scope" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                    <option value="">-- Chọn phạm vi áp dụng --</option>
+                    <option value="correct">Chỉ áp dụng cho duy nhất thẻ HTML có chứa thuộc tính style đó</option>
+                    <option value="wrong1">Áp dụng cho tất cả các thẻ cùng tên trong trang</option>
+                    <option value="wrong2">Áp dụng cho toàn bộ website</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="font-bold text-amber-500 block mb-1">3. Ý kiến bổ sung về Ưu / Nhược điểm của Nhóm 3:</label>
+                  <textarea id="g3-note" rows="2" placeholder="Nhập tóm tắt ưu điểm và nhược điểm của CSS nội tuyến..." class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+              </div>
+
+              <div id="g3-answer" class="hidden mt-4 p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-xs space-y-1.5">
+                <div class="font-bold text-amber-500">✅ ĐÁP ÁN CHUẨN NHÓM 3 (CSS NỘI TUYẾN):</div>
+                <p><strong>• Vị trí đặt:</strong> Đặt ngay bên trong thẻ mở HTML bằng thuộc tính <code class="font-mono">style="thuộc_tính: giá_trị;"</code>.</p>
+                <p><strong>• Phạm vi áp dụng:</strong> Chỉ áp dụng cho duy nhất phần tử (thẻ HTML) chứa nó.</p>
+                <p><strong>• Ưu điểm:</strong> Nhanh gọn khi muốn tạo định dạng riêng biệt tức thì cho 1 phần tử đơn lẻ; có độ ưu tiên cao nhất.</p>
+                <p><strong>• Nhược điểm:</strong> Chỉnh sửa chậm, mất nhiều thời gian, không thống nhất, trộn lẫn mã CSS vào HTML.</p>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+              <button onclick="submitTheoryGroup(3)" class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
+                📤 Nộp bài Nhóm 3
+              </button>
+              <button onclick="document.getElementById('g3-answer').classList.toggle('hidden')" class="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold transition">
+                👁️ Đáp án chuẩn
+              </button>
+            </div>
+          </div>
+
+          <!-- ================= NHÓM 4: THỰC HÀNH VIẾT MÃ CSS NỘI TUYẾN ================= -->
+          <div class="rounded-2xl border-2 border-emerald-500/50 bg-slate-50/70 dark:bg-slate-950/60 p-5 flex flex-col justify-between glow-active">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-xs font-extrabold">NHÓM 4 • THỰC HÀNH CODE CSS NỘI TUYẾN</span>
+                <span id="g4-status" class="text-xs font-semibold text-emerald-500">Trạm lập trình trực tiếp</span>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm mb-3">
+                <strong>🎯 Đề bài Nhóm 4:</strong> Viết câu lệnh <strong>CSS nội tuyến</strong> cho thông tin trong thẻ <code class="font-mono text-emerald-400 font-bold">&lt;h1&gt;</code> có <strong>màu xanh</strong> (<code class="font-mono">blue</code>) và <strong>cỡ chữ 26px</strong> (<code class="font-mono">26px</code>).
+              </div>
+
+              <!-- Trình soạn thảo mini cho Nhóm 4 -->
+              <label class="text-xs font-bold text-emerald-500 block mb-1">Nhập mã HTML + CSS nội tuyến của Nhóm 4:</label>
+              <textarea id="g4-code-input" rows="3" class="w-full p-3 rounded-xl bg-slate-950 text-sky-300 font-mono text-xs sm:text-sm border border-slate-700 focus:outline-none focus:border-emerald-400" placeholder='<h1 style="color: blue; font-size: 26px;">Chào mừng đến với Tin học 12!</h1>'>&lt;h1 style=""&gt;Chào mừng đến với Tin học 12!&lt;/h1&gt;</textarea>
+
+              <!-- Khung hiển thị kết quả trực tiếp của Nhóm 4 -->
+              <div class="mt-3">
+                <div class="text-[11px] font-semibold text-slate-400 mb-1">🖥️ Kết quả hiển thị trực tiếp trên trình duyệt:</div>
+                <div id="g4-live-output" class="p-3 rounded-xl bg-white text-black border border-slate-300 min-h-[58px] flex items-center">
+                  <h1>Chào mừng đến với Tin học 12!</h1>
+                </div>
+              </div>
+
+              <!-- Phản hồi chấm điểm tự động -->
+              <div id="g4-feedback" class="hidden mt-3 p-3 rounded-xl text-xs font-medium"></div>
+
+              <!-- Đáp án chuẩn Nhóm 4 -->
+              <div id="g4-answer" class="hidden mt-3 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs">
+                <div class="font-bold text-emerald-400 mb-1">✅ CÂU LỆNH CHUẨN NHÓM 4:</div>
+                <code class="font-mono text-amber-300 block bg-slate-950 p-2 rounded-lg">&lt;h1 style="color: blue; font-size: 26px;"&gt;Nội dung tiêu đề&lt;/h1&gt;</code>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+              <button onclick="evaluateGroup4Code()" class="flex-1 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+                ▶️ Chạy thử & Chấm điểm AI
+              </button>
+              <button onclick="document.getElementById('g4-answer').classList.toggle('hidden')" class="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold transition">
+                👁️ Đáp án chuẩn
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- BẢNG TỔNG HỢP SO SÁNH 3 CÁCH THIẾT LẬP CSS (TỪ GIÁO ÁN SLIDE 19) -->
+        <div id="summary-table-box" class="hidden mt-6 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700">
+          <div class="bg-slate-100 dark:bg-slate-800 px-4 py-3 font-bold text-sm flex items-center justify-between">
+            <span>📋 BẢNG TỔNG HỢP SO SÁNH 3 CÁCH THIẾT LẬP CSS (CHUẨN KIẾN THỨC)</span>
+            <button onclick="toggleSummaryTable()" class="text-xs text-slate-400 hover:text-rose-400">Đóng ✕</button>
+          </div>
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-200/70 dark:bg-slate-900 border-b border-slate-300 dark:border-slate-700">
+                <th class="p-3 font-bold">Tiêu chí</th>
+                <th class="p-3 font-bold text-sky-500">CSS trong (Internal)</th>
+                <th class="p-3 font-bold text-purple-500">CSS ngoài (External)</th>
+                <th class="p-3 font-bold text-amber-500">CSS nội tuyến (Inline)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-950">
+              <tr>
+                <td class="p-3 font-bold">Vị trí đặt</td>
+                <td class="p-3">Đặt giữa cặp thẻ <code class="font-mono text-sky-400">&lt;style&gt;</code> bên trong phần tử <code class="font-mono text-sky-400">&lt;head&gt;</code> của tệp HTML.</td>
+                <td class="p-3">Đặt trong tệp <code class="font-mono text-purple-400">.css</code> bên ngoài tệp HTML, phải liên kết tệp HTML với tệp CSS.</td>
+                <td class="p-3">Đặt bên trong thẻ mở HTML bằng thuộc tính <code class="font-mono text-amber-400">style="..."</code>.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold">Phạm vi áp dụng</td>
+                <td class="p-3">Áp dụng cho trang web hiện tại có chứa CSS.</td>
+                <td class="p-3">Áp dụng cho nhiều trang web (có liên kết đến tệp CSS).</td>
+                <td class="p-3">Chỉ áp dụng cho duy nhất thẻ HTML có chứa CSS.</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold">Ưu / Nhược điểm</td>
+                <td class="p-3">Tạo và thay đổi chỉnh sửa nhanh, định dạng đồng nhất trong 1 trang web.</td>
+                <td class="p-3">Tạo và thay đổi chỉnh sửa nhanh, định dạng đồng nhất trong nhiều trang web và toàn website.</td>
+                <td class="p-3">Tạo và thay đổi chỉnh sửa chậm, mất nhiều thời gian, không thống nhất.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: PHÒNG LAB THỰC HÀNH CODE TRỰC TIẾP (LIVE PLAYGROUND)           -->
+    <!-- ===================================================================== -->
+    <section id="tab-content-4" class="tab-section hidden space-y-4">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold flex items-center gap-2">
+              <span>💻</span> Phòng Lab Thực Hành HTML & CSS Trực Tuyến
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Chỉnh sửa mã nguồn bên trái và nhấn <strong>Run ▶</strong> để xem kết quả ngay lập tức!</p>
+          </div>
+
+          <!-- Các mẫu bài tập từ giáo án -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-400">Nạp mẫu SGK:</span>
+            <button onclick="loadLabTemplate(1)" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-500 text-xs font-bold transition">
+              Mẫu 1: Lịch sử HTML
+            </button>
+            <button onclick="loadLabTemplate(2)" class="px-3 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-500 text-xs font-bold transition">
+              Mẫu 2: Vận dụng Lịch sử CSS
+            </button>
+            <button onclick="loadLabTemplate(3)" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 text-xs font-bold transition">
+              Mẫu 3: Thử thách Nhóm 4
+            </button>
+          </div>
+        </div>
+
+        <!-- Giao diện chia đôi Code Editor / Live Preview -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-[450px]">
+          <!-- Code Editor -->
+          <div class="flex flex-col rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+            <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+              <span class="font-mono text-xs text-slate-300">index.html (HTML + CSS)</span>
+              <button onclick="runLabCode()" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow transition">
+                <span>Run</span> <span>▶</span>
+              </button>
+            </div>
+            <textarea id="lab-editor" spellcheck="false" class="flex-1 w-full p-4 bg-slate-950 text-sky-300 font-mono text-xs sm:text-sm leading-relaxed focus:outline-none resize-none min-h-[380px]"></textarea>
+          </div>
+
+          <!-- Live Preview -->
+          <div class="flex flex-col rounded-2xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white">
+            <div class="px-4 py-2 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-600 dark:text-slate-300">🌐 Kết quả hiển thị (Live Preview)</span>
+              <span class="text-[11px] text-emerald-500 font-semibold">● Đã đồng bộ</span>
+            </div>
+            <iframe id="lab-preview" title="Live CSS Preview" class="flex-1 w-full bg-white min-h-[380px]"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: TRÒ CHƠI TỔNG KẾT & ĐẤU TRƯỜNG QUIZ                            -->
+    <!-- ===================================================================== -->
+    <section id="tab-content-5" class="tab-section hidden space-y-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-sm max-w-4xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 mb-6 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <span class="px-3 py-1 rounded-full bg-rose-500/15 text-rose-500 text-xs font-bold">
+              🎮 TRÒ CHƠI TỔNG KẾT BÀI 13
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold mt-1">Đấu Trường Chinh Phục CSS</h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+              Câu hỏi: <span id="quiz-progress" class="text-sky-500">1/6</span>
+            </div>
+            <div class="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-500 text-xs font-bold">
+              Điểm: <span id="quiz-score">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khu vực hiển thị câu hỏi -->
+        <div id="quiz-container">
+          <h3 id="quiz-question" class="text-base sm:text-lg font-bold mb-5 leading-relaxed"></h3>
+          <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          <div id="quiz-explanation" class="hidden mt-5 p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs sm:text-sm"></div>
+          <div class="mt-6 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-400">Cộng điểm cho:</span>
+              <select id="quiz-target-group" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold">
+                <option value="0">Nhóm 1</option>
+                <option value="1">Nhóm 2</option>
+                <option value="2">Nhóm 3</option>
+                <option value="3">Nhóm 4</option>
+              </select>
+            </div>
+            <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="hidden px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs sm:text-sm font-bold transition">
+              Câu tiếp theo →
+            </button>
+          </div>
+        </div>
+
+        <!-- Màn hình tổng kết cuối game -->
+        <div id="quiz-summary" class="hidden text-center py-6 space-y-5">
+          <div class="text-5xl">🏆</div>
+          <h3 class="text-2xl font-extrabold">Hoàn Thành Xuất Sắc Bài 13!</h3>
+          <p id="quiz-final-text" class="text-sm text-slate-500 dark:text-slate-400"></p>
+          <div id="final-podium" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto pt-2"></div>
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            <button onclick="restartQuiz()" class="px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 font-bold text-xs sm:text-sm transition">
+              🔄 Chơi lại Quiz
+            </button>
+            <button onclick="switchTab(6)" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-purple-600 text-white font-bold text-xs sm:text-sm shadow-lg transition">
+              📌 Đến Tab 6: Tổng kết bài học →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 6: TỔNG KẾT BÀI HỌC & GHI NHỚ TRỌNG TÂM (MỚI BỔ SUNG)             -->
+    <!-- ===================================================================== -->
+    <section id="tab-content-6" class="tab-section hidden space-y-6">
+
+      <!-- 1. SƠ ĐỒ 4 TRỤ CỘT KIẾN THỨC CỐT LÕI -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold mb-2">
+              📌 GHI NHỚ TRỌNG TÂM • BÀI 13 TIN HỌC 12
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold">Sơ Đồ Hệ Thống Hóa Kiến Thức Bài 13</h2>
+            <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+              Tổng hợp 4 trụ cột kiến thức cốt lõi về Khái niệm và vai trò của CSS giúp học sinh hệ thống hóa nhanh trước khi thực hành.
+            </p>
+          </div>
+
+          <!-- Bộ nút tiện ích Sao chép & In phiếu ghi nhớ -->
+          <div class="flex flex-wrap items-center gap-2 no-print shrink-0">
+            <button onclick="copyLessonSummary()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold shadow-sm flex items-center gap-1.5 transition">
+              <span>📋</span> <span>Sao chép tóm tắt bài học</span>
+            </button>
+            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+              <span>🖨️</span> <span>In phiếu ghi nhớ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Lưới 4 Trụ cột kiến thức -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Trụ cột 1 -->
+          <div class="p-5 rounded-2xl bg-gradient-to-br from-sky-500/10 to-slate-50 dark:to-slate-950 border border-sky-500/30">
+            <div class="flex items-center gap-3 mb-3">
+              <span class="w-9 h-9 rounded-xl bg-sky-500 text-white font-extrabold flex items-center justify-center shadow">1</span>
+              <h3 class="font-extrabold text-base text-sky-600 dark:text-sky-400">Khái niệm & Đặc điểm CSS</h3>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              <li>• <strong>CSS (Cascading Style Sheets):</strong> Tập hợp các mẫu định dạng viết <strong>độc lập</strong> với mã HTML để định dạng hình thức cho các phần tử HTML.</li>
+              <li>• <strong>3 Đặc điểm cốt lõi:</strong> Ngôn ngữ cú pháp riêng độc lập; Định nghĩa một lần, áp dụng nhiều lần; Tách biệt hoàn toàn <em>nội dung (HTML)</em> và <em>hình thức (CSS)</em>.</li>
+            </ul>
+          </div>
+
+          <!-- Trụ cột 2 -->
+          <div class="p-5 rounded-2xl bg-gradient-to-br from-purple-500/10 to-slate-50 dark:to-slate-950 border border-purple-500/30">
+            <div class="flex items-center gap-3 mb-3">
+              <span class="w-9 h-9 rounded-xl bg-purple-600 text-white font-extrabold flex items-center justify-center shadow">2</span>
+              <h3 class="font-extrabold text-base text-purple-600 dark:text-purple-400">Cấu trúc tổng quát & Thuộc tính</h3>
+            </div>
+            <div class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              <div class="p-2.5 rounded-xl bg-slate-950 text-amber-300 font-mono text-xs border border-slate-800">
+                Bộ_chọn { thuộc_tính_1: giá_trị_1; thuộc_tính_2: giá_trị_2; }
+              </div>
+              <p>• <strong>Thuộc tính cơ bản:</strong> <code class="font-mono text-purple-400">color</code> (màu chữ), <code class="font-mono text-purple-400">background-color</code> (màu nền), <code class="font-mono text-purple-400">font-family</code> (phông chữ), <code class="font-mono text-purple-400">font-size</code> (cỡ chữ), <code class="font-mono text-purple-400">border</code> (khung viền), <code class="font-mono text-purple-400">text-indent</code> (thụt đầu dòng).</p>
+            </div>
+          </div>
+
+          <!-- Trụ cột 3 -->
+          <div class="p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 to-slate-50 dark:to-slate-950 border border-amber-500/30">
+            <div class="flex items-center gap-3 mb-3">
+              <span class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shadow">3</span>
+              <h3 class="font-extrabold text-base text-amber-600 dark:text-amber-400">3 Cách thiết lập CSS phổ biến</h3>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              <li>• <strong>CSS trong (Internal):</strong> Đặt trong cặp thẻ <code class="font-mono text-amber-400">&lt;style&gt;</code> ở phần <code class="font-mono text-amber-400">&lt;head&gt;</code> → Áp dụng cho 1 trang web hiện tại.</li>
+              <li>• <strong>CSS ngoài (External):</strong> Lưu ở tệp <code class="font-mono text-amber-400">.css</code> riêng, liên kết qua thẻ <code class="font-mono text-amber-400">&lt;link&gt;</code> → Đồng bộ cho toàn website.</li>
+              <li>• <strong>CSS nội tuyến (Inline):</strong> Viết trực tiếp trong thuộc tính <code class="font-mono text-amber-400">style="..."</code> của thẻ mở → Chỉ áp dụng cho duy nhất thẻ đó.</li>
+            </ul>
+          </div>
+
+          <!-- Trụ cột 4 -->
+          <div class="p-5 rounded-2xl bg-gradient-to-br from-emerald-500/10 to-slate-50 dark:to-slate-950 border border-emerald-500/30">
+            <div class="flex items-center gap-3 mb-3">
+              <span class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-extrabold flex items-center justify-center shadow">4</span>
+              <h3 class="font-extrabold text-base text-emerald-600 dark:text-emerald-400">Vai trò & Ý nghĩa của CSS</h3>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              <li>• <strong>Chuyên nghiệp & Thuận tiện:</strong> Tách bạch nội dung và trình bày, dễ quản lý mã nguồn.</li>
+              <li>• <strong>Thống nhất & Nhanh chóng:</strong> Thiết lập một lần, áp dụng đồng bộ cho hàng loạt thẻ hoặc nhiều trang.</li>
+              <li>• <strong>Dễ dàng bảo trì, nâng cấp:</strong> Thay đổi giao diện toàn website chỉ bằng việc chỉnh sửa mẫu CSS mà không làm hỏng dữ liệu HTML.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. BỘ 4 THẺ GHI NHỚ LẬT 3D TƯƠNG TÁC (INTERACTIVE FLASHCARDS) -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-lg font-extrabold flex items-center gap-2">
+              <span>🃏</span> Thẻ Ghi Nhớ Lật 3D Tương Tác (Flashcards)
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Nhấn vào từng thẻ bên dưới để lật xem câu trả lời và ghi nhớ nhanh kiến thức!</p>
+          </div>
+          <button onclick="resetAllFlashcards()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition">
+            🔄 Úp lại tất cả thẻ
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="flashcards-grid">
+          <!-- Flashcard 1 -->
+          <div onclick="this.classList.toggle('flipped')" class="flashcard perspective-1000 h-52 cursor-pointer select-none">
+            <div class="flashcard-inner">
+              <div class="flashcard-front p-5 bg-gradient-to-br from-sky-600 to-indigo-700 text-white flex flex-col justify-between shadow-lg">
+                <div class="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-80">
+                  <span>Thẻ 01 • Khái niệm</span>
+                  <span>Chạm để lật ↻</span>
+                </div>
+                <div class="text-center font-extrabold text-base leading-snug">
+                  CSS là viết tắt của cụm từ tiếng Anh nào? Vai trò cốt lõi là gì?
+                </div>
+                <div class="text-[11px] text-center opacity-75">Tin học 12 • Bài 13</div>
+              </div>
+              <div class="flashcard-back p-4 bg-slate-950 border-2 border-sky-500 text-slate-100 flex flex-col justify-between shadow-lg">
+                <div class="text-[11px] font-bold text-sky-400 uppercase">✅ Đáp án ghi nhớ:</div>
+                <p class="text-xs leading-relaxed">
+                  <strong>Cascading Style Sheets</strong> (Trang định kiểu theo tầng). Giúp tách biệt phần <em>nội dung (HTML)</em> và phần <em>trình bày hình thức (CSS)</em>.
+                </p>
+                <div class="text-[10px] text-slate-400 text-right">Nhấn để quay lại</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Flashcard 2 -->
+          <div onclick="this.classList.toggle('flipped')" class="flashcard perspective-1000 h-52 cursor-pointer select-none">
+            <div class="flashcard-inner">
+              <div class="flashcard-front p-5 bg-gradient-to-br from-purple-600 to-pink-700 text-white flex flex-col justify-between shadow-lg">
+                <div class="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-80">
+                  <span>Thẻ 02 • Cú pháp</span>
+                  <span>Chạm để lật ↻</span>
+                </div>
+                <div class="text-center font-extrabold text-base leading-snug">
+                  Hai thành phần chính của một mẫu định dạng CSS là gì?
+                </div>
+                <div class="text-[11px] text-center opacity-75">Tin học 12 • Bài 13</div>
+              </div>
+              <div class="flashcard-back p-4 bg-slate-950 border-2 border-purple-500 text-slate-100 flex flex-col justify-between shadow-lg">
+                <div class="text-[11px] font-bold text-purple-400 uppercase">✅ Đáp án ghi nhớ:</div>
+                <p class="text-xs leading-relaxed">
+                  1. <strong>Bộ chọn (Selector):</strong> Tên thẻ HTML được áp dụng.<br/>
+                  2. <strong>Vùng mô tả:</strong> Đặt trong <code class="text-amber-300">{ ... }</code> gồm các cặp <code class="text-emerald-400">thuộc_tính: giá_trị;</code>
+                </p>
+                <div class="text-[10px] text-slate-400 text-right">Nhấn để quay lại</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Flashcard 3 -->
+          <div onclick="this.classList.toggle('flipped')" class="flashcard perspective-1000 h-52 cursor-pointer select-none">
+            <div class="flashcard-inner">
+              <div class="flashcard-front p-5 bg-gradient-to-br from-amber-500 to-orange-600 text-slate-950 flex flex-col justify-between shadow-lg">
+                <div class="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-80">
+                  <span>Thẻ 03 • Phân loại</span>
+                  <span>Chạm để lật ↻</span>
+                </div>
+                <div class="text-center font-extrabold text-base leading-snug">
+                  Muốn đồng bộ giao diện cho 50 trang web trong 1 website, dùng loại CSS nào?
+                </div>
+                <div class="text-[11px] text-center opacity-75">Tin học 12 • Bài 13</div>
+              </div>
+              <div class="flashcard-back p-4 bg-slate-950 border-2 border-amber-500 text-slate-100 flex flex-col justify-between shadow-lg">
+                <div class="text-[11px] font-bold text-amber-400 uppercase">✅ Đáp án ghi nhớ:</div>
+                <p class="text-xs leading-relaxed">
+                  Dùng <strong>CSS ngoài (External CSS)</strong>: Lưu quy tắc trong tệp <code class="text-amber-300">.css</code> riêng và nhúng vào các trang HTML bằng thẻ <code class="text-sky-400">&lt;link&gt;</code>.
+                </p>
+                <div class="text-[10px] text-slate-400 text-right">Nhấn để quay lại</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Flashcard 4 -->
+          <div onclick="this.classList.toggle('flipped')" class="flashcard perspective-1000 h-52 cursor-pointer select-none">
+            <div class="flashcard-inner">
+              <div class="flashcard-front p-5 bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex flex-col justify-between shadow-lg">
+                <div class="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider opacity-80">
+                  <span>Thẻ 04 • Thực hành</span>
+                  <span>Chạm để lật ↻</span>
+                </div>
+                <div class="text-center font-extrabold text-base leading-snug">
+                  Phân biệt nhanh giá trị <code class="underline">solid</code> và <code class="underline">dotted</code> của <code class="underline">border-style</code>?
+                </div>
+                <div class="text-[11px] text-center opacity-75">Tin học 12 • Bài 13</div>
+              </div>
+              <div class="flashcard-back p-4 bg-slate-950 border-2 border-emerald-500 text-slate-100 flex flex-col justify-between shadow-lg">
+                <div class="text-[11px] font-bold text-emerald-400 uppercase">✅ Đáp án ghi nhớ:</div>
+                <p class="text-xs leading-relaxed">
+                  • <code class="text-emerald-400 font-bold">solid</code>: Tạo khung viền là đường nét liền đậm.<br/>
+                  • <code class="text-amber-300 font-bold">dotted</code>: Tạo khung viền là các dấu chấm tròn liền nhau.
+                </p>
+                <div class="text-[10px] text-slate-400 text-right">Nhấn để quay lại</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. BẢNG TỰ ĐÁNH GIÁ MỨC ĐỘ HIỂU BÀI (SELF-CHECKLIST) & 4. GÓC MỞ RỘNG -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Bảng tự đánh giá 5 mục tiêu năng lực -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="text-lg font-extrabold flex items-center gap-2">
+                <span>🎯</span> Phiếu Tự Đánh Giá Mức Độ Hiểu Bài
+              </h3>
+              <span id="checklist-percent-badge" class="px-3 py-1 rounded-full bg-sky-500/15 text-sky-500 font-mono font-extrabold text-xs">
+                0% Hoàn thành
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Học sinh tự tích chọn vào các mục tiêu năng lực bản thân đã nắm vững sau tiết học:
+            </p>
+
+            <!-- Thanh tiến độ phần trăm -->
+            <div class="w-full h-3 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mb-5">
+              <div id="checklist-progress-bar" class="h-full bg-gradient-to-r from-sky-500 via-purple-500 to-emerald-500 transition-all duration-500" style="width: 0%;"></div>
+            </div>
+
+            <!-- Danh sách 5 mục tiêu năng lực chuẩn -->
+            <div class="space-y-2.5 text-xs sm:text-sm" id="self-checklist-items">
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-sky-400 cursor-pointer transition">
+                <input type="checkbox" onchange="updateSelfChecklist()" class="self-check-box mt-0.5 w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+                <span><strong>Mục tiêu 1:</strong> Trình bày được khái niệm CSS và nêu được 3 đặc điểm cơ bản của mẫu định dạng CSS.</span>
+              </label>
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-sky-400 cursor-pointer transition">
+                <input type="checkbox" onchange="updateSelfChecklist()" class="self-check-box mt-0.5 w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+                <span><strong>Mục tiêu 2:</strong> Phân tích được cấu trúc tổng quát của một mẫu CSS (Bộ chọn và Vùng mô tả).</span>
+              </label>
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-sky-400 cursor-pointer transition">
+                <input type="checkbox" onchange="updateSelfChecklist()" class="self-check-box mt-0.5 w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+                <span><strong>Mục tiêu 3:</strong> Phân biệt được vị trí đặt, phạm vi áp dụng của CSS trong, CSS ngoài và CSS nội tuyến.</span>
+              </label>
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-sky-400 cursor-pointer transition">
+                <input type="checkbox" onchange="updateSelfChecklist()" class="self-check-box mt-0.5 w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+                <span><strong>Mục tiêu 4:</strong> Giải thích được vai trò, ý nghĩa quan trọng của việc tách biệt nội dung (HTML) và hình thức (CSS).</span>
+              </label>
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-sky-400 cursor-pointer transition">
+                <input type="checkbox" onchange="updateSelfChecklist()" class="self-check-box mt-0.5 w-4 h-4 accent-sky-500 rounded cursor-pointer" />
+                <span><strong>Mục tiêu 5:</strong> Viết và chạy thử thành công các mẫu định dạng CSS cơ bản cho trang web trong Phòng Lab.</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="checklist-congrats" class="hidden mt-4 p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs font-semibold text-emerald-500">
+            🌟 Chúc mừng em đã làm chủ toàn bộ 5 mục tiêu năng lực của Bài 13! Hãy sẵn sàng cho Bài 14 nhé!
+          </div>
+        </div>
+
+        <!-- 4. GÓC MỞ RỘNG & VẬN DỤNG THỰC TẾ -->
+        <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full bg-purple-500/15 text-purple-500 text-xs font-bold mb-2">
+              💡 GÓC MỞ RỘNG & LIÊN HỆ THỰC TẾ
+            </span>
+            <h3 class="text-lg font-extrabold mb-3">Style Sheet trong Word vs. CSS trên Web</h3>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+              Trong phần mềm soạn thảo văn bản <strong>Microsoft Word</strong>, tính năng <em>Styles (Heading 1, Normal...)</em> cho phép định dạng đồng bộ toàn bộ tài liệu chỉ với một cú nhấp chuột. <strong>CSS trong thiết kế web</strong> hoạt động theo đúng triết lý đó nhưng mạnh mẽ hơn gấp bội!
+            </p>
+
+            <!-- Bảng so sánh nhanh -->
+            <div class="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 text-xs mb-5">
+              <div class="grid grid-cols-2 bg-slate-100 dark:bg-slate-800 font-bold border-b border-slate-200 dark:border-slate-700">
+                <div class="p-2.5 text-sky-500">📄 Style Sheet (MS Word)</div>
+                <div class="p-2.5 text-purple-500 border-l border-slate-200 dark:border-slate-700">🌐 CSS (Thiết kế Web)</div>
+              </div>
+              <div class="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 bg-slate-50/50 dark:bg-slate-950/60">
+                <div class="p-2.5">Áp dụng mẫu định dạng cho các đoạn văn, tiêu đề trong 1 tệp văn bản (.docx).</div>
+                <div class="p-2.5">Áp dụng mẫu định dạng cho các thẻ HTML trên 1 trang hoặc hàng nghìn trang web (.html).</div>
+              </div>
+              <div class="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 border-t border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/60">
+                <div class="p-2.5">Thay đổi mẫu Heading 1 → Toàn bộ tiêu đề tự đổi theo.</div>
+                <div class="p-2.5">Sửa tệp <code class="font-mono text-emerald-400">style.css</code> → Toàn bộ website tự cập nhật giao diện mới.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Khối hành động chuyển nhanh sang bài vận dụng -->
+          <div class="p-4 rounded-2xl bg-gradient-to-br from-sky-500/15 via-purple-500/15 to-emerald-500/15 border border-sky-500/30 no-print">
+            <div class="text-xs font-bold text-sky-500 mb-1">🚀 NHIỆM VỤ VẬN DỤNG TẠI LỚP / VỀ NHÀ:</div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 mb-3">
+              Mở bài thực hành <strong>"Lịch sử CSS"</strong> trong Phòng Lab để tự tay tinh chỉnh màu nền, khung viền và phông chữ cho trang web!
+            </p>
+            <button onclick="openLabWithHistoryCSS()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-extrabold shadow-md flex items-center justify-center gap-2 transition">
+              <span>💻</span> <span>Mở Phòng Lab thực hành bài "Lịch sử CSS" →</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-4 px-6 text-center text-xs text-slate-500 dark:text-slate-400">
+    Hệ thống Bài giảng số & Lớp học số thông minh 4.0 • Môn Tin học 12 (Kết nối tri thức với cuộc sống) - Bài 13: Khái niệm và vai trò của CSS
+  </footer>
+
+  <!-- JAVASCRIPT ĐIỀU KHIỂN TOÀN BỘ LỚP HỌC SỐ -->
+  <script>
+    // ==================== 1. QUẢN LÝ TRẠNG THÁI LỚP HỌC ====================
+    const groups = [
+      { id: 1, name: 'Nhóm 1', topic: 'CSS trong', score: 0, color: 'sky' },
+      { id: 2, name: 'Nhóm 2', topic: 'CSS ngoài', score: 0, color: 'purple' },
+      { id: 3, name: 'Nhóm 3', topic: 'CSS nội tuyến', score: 0, color: 'amber' },
+      { id: 4, name: 'Nhóm 4', topic: 'Code CSS', score: 0, color: 'emerald' }
+    ];
+
+    let currentRole = 'teacher';
+    let timerSeconds = 300; // 5 phút mặc định
+    let timerInterval = null;
+    let timerRunning = false;
+    const timerPresets = [180, 300, 600];
+    let presetIndex = 1;
+
+    // Hiển thị thông báo Toast hiện đại (không dùng alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-400',
+        warning: 'bg-amber-500 text-slate-950 border-amber-300',
+        error: 'bg-rose-600 text-white border-rose-400',
+        info: 'bg-slate-800 text-white border-sky-500'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // Render Bảng điểm 4 nhóm trên Header
+    function renderScoreboard() {
+      const board = document.getElementById('scoreboard-bar');
+      const maxScore = Math.max(...groups.map(g => g.score));
+      board.innerHTML = groups.map((g, idx) => {
+        const isLeader = g.score > 0 && g.score === maxScore;
+        return `
+          <div class="relative flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 border ${isLeader ? 'border-amber-400 shadow-sm' : 'border-slate-200 dark:border-slate-700'}">
+            <div class="flex items-center gap-1.5 truncate">
+              <span class="text-xs font-extrabold">${isLeader ? '👑' : '🔹'} ${g.name}</span>
+              <span class="hidden lg:inline text-[10px] text-slate-400">(${g.topic})</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="updateGroupScore(${idx}, -5)" class="teacher-only w-5 h-5 rounded bg-slate-200 dark:bg-slate-700 hover:bg-rose-500 hover:text-white text-xs font-bold flex items-center justify-center transition">-</button>
+              <span id="group-score-${idx}" class="font-mono font-extrabold text-xs sm:text-sm text-sky-500 min-w-[26px] text-center">${g.score}</span>
+              <button onclick="updateGroupScore(${idx}, 10)" class="teacher-only w-5 h-5 rounded bg-slate-200 dark:bg-slate-700 hover:bg-emerald-500 hover:text-white text-xs font-bold flex items-center justify-center transition">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      applyRoleVisibility();
+    }
+
+    function updateGroupScore(index, delta) {
+      groups[index].score = Math.max(0, groups[index].score + delta);
+      renderScoreboard();
+      if (delta > 0) {
+        showToast(`🎉 Cộng +${delta} điểm cho ${groups[index].name}!`, 'success');
+      }
+    }
+
+    // Chế độ Giáo viên / Học sinh
+    function setRole(role) {
+      currentRole = role;
+      const btnT = document.getElementById('role-teacher');
+      const btnS = document.getElementById('role-student');
+      if (role === 'teacher') {
+        btnT.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white transition';
+        btnS.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition';
+        showToast('👨‍🏫 Đã chuyển sang chế độ Giáo viên điều phối', 'info');
+      } else {
+        btnS.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500 text-white transition';
+        btnT.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition';
+        showToast('🎓 Đã chuyển sang chế độ Học sinh tương tác', 'info');
+      }
+      applyRoleVisibility();
+    }
+
+    function applyRoleVisibility() {
+      document.querySelectorAll('.teacher-only').forEach(el => {
+        el.style.display = currentRole === 'teacher' ? 'flex' : 'none';
+      });
+    }
+
+    // Đồng hồ đếm ngược lớp học
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timer-toggle-btn');
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        btn.textContent = '▶';
+      } else {
+        timerRunning = true;
+        btn.textContent = '⏸';
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 0) {
+            timerSeconds--;
+            document.getElementById('timer-display').textContent = formatTime(timerSeconds);
+          } else {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            btn.textContent = '▶';
+            showToast('⏰ Hết thời gian hoạt động! Mời các nhóm báo cáo kết quả.', 'warning');
+          }
+        }, 1000);
+      }
+    }
+
+    function cycleTimerPreset() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      document.getElementById('timer-toggle-btn').textContent = '▶';
+      presetIndex = (presetIndex + 1) % timerPresets.length;
+      timerSeconds = timerPresets[presetIndex];
+      document.getElementById('timer-display').textContent = formatTime(timerSeconds);
+      showToast(`⏱️ Đã đặt lại đồng hồ: ${timerSeconds / 60} phút`, 'info');
+    }
+
+    // Chuyển Dark / Light Mode
+    function toggleTheme() {
+      const html = document.documentElement;
+      const icon = document.getElementById('theme-icon');
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        icon.textContent = '🌙';
+      } else {
+        html.classList.add('dark');
+        icon.textContent = '☀️';
+      }
+    }
+
+    // Chuyển đổi giữa 6 Tab
+    function switchTab(tabIndex) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`tab-content-${tabIndex}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+        if (i + 1 === tabIndex) {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-2 bg-sky-500 text-white shadow-sm transition';
+        } else {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap flex items-center gap-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition';
+        }
+      });
+    }
+
+    // ==================== 2. VÒNG QUAY NGẪU NHIÊN ====================
+    let wheelMode = 'group';
+    let lastSelectedGroupIdx = -1;
+
+    function openWheelModal() {
+      document.getElementById('wheel-modal').classList.remove('hidden');
+      document.getElementById('wheel-modal').classList.add('flex');
+    }
+    function closeWheelModal() {
+      document.getElementById('wheel-modal').classList.add('hidden');
+      document.getElementById('wheel-modal').classList.remove('flex');
+    }
+    function setWheelMode(mode) {
+      wheelMode = mode;
+      document.getElementById('btn-mode-group').className = mode === 'group'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+      document.getElementById('btn-mode-student').className = mode === 'student'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+      document.getElementById('reward-spin-btn').classList.add('hidden');
+    }
+
+    function spinRandom() {
+      const display = document.getElementById('wheel-result');
+      const sub = document.getElementById('wheel-sub');
+      const spinBtn = document.getElementById('spin-btn');
+      const rewardBtn = document.getElementById('reward-spin-btn');
+      spinBtn.disabled = true;
+      rewardBtn.classList.add('hidden');
+
+      let ticks = 0;
+      const interval = setInterval(() => {
+        ticks++;
+        if (wheelMode === 'group') {
+          const r = Math.floor(Math.random() * 4);
+          display.textContent = groups[r].name.toUpperCase();
+          sub.textContent = `Chủ đề: ${groups[r].topic}`;
+          lastSelectedGroupIdx = r;
+        } else {
+          const num = String(Math.floor(Math.random() * 40) + 1).padStart(2, '0');
+          display.textContent = `HỌC SINH SỐ ${num}`;
+          sub.textContent = 'Mời bạn xung phong trả lời câu hỏi!';
+        }
+
+        if (ticks >= 18) {
+          clearInterval(interval);
+          spinBtn.disabled = false;
+          if (wheelMode === 'group') {
+            rewardBtn.classList.remove('hidden');
+          }
+        }
+      }, 75);
+    }
+
+    function rewardSelectedGroup() {
+      if (lastSelectedGroupIdx >= 0) {
+        updateGroupScore(lastSelectedGroupIdx, 10);
+      }
+    }
+
+    // ==================== 3. TAB 1: THANH TRƯỢT BEFORE/AFTER ====================
+    function setCompareSlider(val) {
+      document.getElementById('compare-before').style.width = `${val}%`;
+      document.getElementById('compare-range').value = val;
+    }
+
+    // ==================== 4. TAB 2: TƯƠNG TÁC KIẾN THỨC ====================
+    function checkQuickQ1(ans, btn) {
+      if (ans === 'C') {
+        btn.className = 'p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-left text-xs font-bold text-emerald-500';
+        showToast('✅ Chính xác! Mẫu định dạng CSS có thể viết trên một hoặc nhiều hàng cho dễ đọc.', 'success');
+      } else {
+        btn.className = 'p-2.5 rounded-xl border-2 border-rose-500 bg-rose-500/20 text-left text-xs font-bold text-rose-500';
+        showToast('❌ Chưa chính xác, hãy thử chọn lại nhé!', 'error');
+      }
+    }
+
+    function showSyntaxInfo(part) {
+      const box = document.getElementById('syntax-detail-box');
+      if (part === 'selector') {
+        box.innerHTML = `<strong class="text-sky-400">🎯 Bộ chọn (Selector):</strong> Xác định phần tử HTML nào sẽ được áp dụng định dạng. Có thể là 1 thẻ (<code class="text-amber-300">h1</code>) hoặc nhiều thẻ ngăn cách bởi dấu phẩy (<code class="text-amber-300">h1, h2, h3</code>).`;
+      } else {
+        box.innerHTML = `<strong class="text-purple-400">🎨 Vùng mô tả (Declaration block):</strong> Nằm trong cặp dấu ngoặc nhọn <code class="text-amber-300">{ }</code>, chứa một hoặc nhiều khai báo dạng <code class="text-rose-400">thuộc tính</code> : <code class="text-emerald-400">giá trị</code>; kết thúc mỗi khai báo bằng dấu chấm phẩy (<code class="text-amber-300">;</code>).`;
+      }
+    }
+
+    function updatePropSandbox() {
+      const color = document.getElementById('prop-color').value;
+      const bg = document.getElementById('prop-bg').value;
+      const font = document.getElementById('prop-font').value;
+      const size = document.getElementById('prop-size').value;
+      const bStyle = document.getElementById('prop-border-style').value;
+      const bColor = document.getElementById('prop-border-color').value;
+
+      const box = document.getElementById('prop-preview-box');
+      box.style.color = color;
+      box.style.backgroundColor = bg;
+      box.style.fontFamily = font;
+      box.style.fontSize = size;
+      box.style.borderStyle = bStyle;
+      box.style.borderColor = bColor;
+
+      document.getElementById('prop-generated-code').textContent = `h1 {
+  color: ${color};
+  background-color: ${bg};
+  font-family: ${font.split(',')[0]};
+  font-size: ${size};
+  border-style: ${bStyle};
+  border-color: ${bColor};
+}`;
+    }
+
+    // ==================== 5. TAB 3: THẢO LUẬN 4 NHÓM ====================
+    function submitTheoryGroup(groupNum) {
+      const pos = document.getElementById(`g${groupNum}-pos`).value;
+      const scope = document.getElementById(`g${groupNum}-scope`).value;
+      const statusEl = document.getElementById(`g${groupNum}-status`);
+
+      if (!pos || !scope) {
+        showToast(`⚠️ Nhóm ${groupNum} vui lòng chọn đầy đủ Vị trí đặt và Phạm vi áp dụng!`, 'warning');
+        return;
+      }
+
+      if (pos === 'correct' && scope === 'correct') {
+        statusEl.textContent = '✅ Hoàn thành xuất sắc (+15đ)';
+        statusEl.className = 'text-xs font-bold text-emerald-500';
+        updateGroupScore(groupNum - 1, 15);
+        document.getElementById(`g${groupNum}-answer`).classList.remove('hidden');
+      } else {
+        statusEl.textContent = '⚠️ Cần kiểm tra lại lựa chọn';
+        statusEl.className = 'text-xs font-bold text-amber-500';
+        showToast(`💡 Nhóm ${groupNum} có một lựa chọn chưa chuẩn, hãy thảo luận lại nhé!`, 'warning');
+      }
+    }
+
+    // Chấm điểm tự động AI cho Nhóm 4 (Viết CSS nội tuyến thẻ h1 màu xanh, cỡ chữ 26px)
+    function evaluateGroup4Code() {
+      const rawCode = document.getElementById('g4-code-input').value.trim();
+      const outputBox = document.getElementById('g4-live-output');
+      const feedback = document.getElementById('g4-feedback');
+      const statusEl = document.getElementById('g4-status');
+
+      // Hiển thị kết quả trực tiếp
+      outputBox.innerHTML = rawCode;
+
+      const normalized = rawCode.toLowerCase().replace(/\s+/g, '');
+      const hasH1 = normalized.includes('<h1') && normalized.includes('</h1>');
+      const hasStyleAttr = normalized.includes('style="') || normalized.includes("style='");
+      const hasBlueColor = normalized.includes('color:blue') || normalized.includes('color:#0000ff');
+      const hasFontSize26 = normalized.includes('font-size:26px');
+
+      feedback.classList.remove('hidden');
+
+      if (hasH1 && hasStyleAttr && hasBlueColor && hasFontSize26) {
+        feedback.className = 'mt-3 p-3 rounded-xl bg-emerald-500/20 border border-emerald-500 text-xs text-emerald-400 font-semibold';
+        feedback.innerHTML = '🎉 <strong>TUYỆT VỜI! ĐẠT 100/100 ĐIỂM:</strong> Nhóm 4 đã viết chính xác cú pháp CSS nội tuyến cho thẻ <code>&lt;h1&gt;</code> với <code>color: blue;</code> và <code>font-size: 26px;</code> (+20 điểm thi đua)!';
+        statusEl.textContent = '✅ Đã hoàn thành (+20đ)';
+        updateGroupScore(3, 20);
+      } else {
+        let missing = [];
+        if (!hasH1) missing.push('thẻ mở và đóng <h1>...</h1>');
+        if (!hasStyleAttr) missing.push('thuộc tính style="..." bên trong thẻ <h1>');
+        if (!hasBlueColor) missing.push('thuộc tính color: blue;');
+        if (!hasFontSize26) missing.push('thuộc tính font-size: 26px;');
+
+        feedback.className = 'mt-3 p-3 rounded-xl bg-rose-500/20 border border-rose-500 text-xs text-rose-400 font-semibold';
+        feedback.innerHTML = `⚠️ <strong>Chưa đạt yêu cầu:</strong> Hệ thống phát hiện còn thiếu hoặc sai cú pháp ở: <u>${missing.join(', ')}</u>. Hãy sửa lại và chạy thử nhé!`;
+      }
+    }
+
+    function toggleSummaryTable() {
+      document.getElementById('summary-table-box').classList.toggle('hidden');
+    }
+
+    // ==================== 6. TAB 4: PHÒNG LAB THỰC HÀNH ====================
+    const labTemplates = {
+      1: `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Lịch sử phát triển HTML</title>
+  <style>
+    h1 { color: red; border: 2px solid blue; padding: 8px; }
+    p  { text-indent: 15px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <h1>Lịch sử phát triển HTML</h1>
+  <p>Các chuẩn HTML của trang web hiện nay được nhà vật lí Tim Berners-Lee đưa ra lần đầu tiên vào những năm 1990 của thế kỉ XX tại trung tâm vật lí hạt nhân CERN.</p>
+  <p>Ý tưởng ban đầu của Berners-Lee là muốn thiết lập một chuẩn chung để thể hiện và chia sẻ các văn bản có thể trao đổi bên trong cơ quan CERN.</p>
+</body>
+</html>`,
+      2: `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Lịch sử CSS - Vận dụng SGK</title>
+  <style>
+    body { background-color: powderblue; font-family: Tahoma, sans-serif; }
+    p    { text-indent: 15px; text-align: justify; line-height: 1.5; }
+    div  { width: 80%; margin: auto; padding: 20px; border: 2px solid blue; background-color: #ffffffc7; }
+    h2   { color: darkblue; }
+  </style>
+</head>
+<body>
+  <div>
+    <h2>Lịch sử CSS</h2>
+    <p>Ý tưởng của CSS do kĩ sư Håkon Wium Lie, người Na Uy thiết lập năm 1994 trong khi làm việc với Tim Berners-Lee tại viện hạt nhân CERN.</p>
+    <h2>Lịch sử các phiên bản CSS đầu tiên</h2>
+    <p>Các ý tưởng ban đầu được Håkon Wium Lie đưa ra năm 1994 nhưng phiên bản CSS1 chính thức ra đời năm 1996. Phiên bản CSS2.1 hoàn thiện năm 2011.</p>
+    <h2>Các phiên bản CSS tiếp theo</h2>
+    <p>Từ bản CSS3 trở đi, CSS được phát triển theo từng gói riêng biệt. Tổ chức chịu trách nhiệm phát triển chuẩn web là <a href="https://www.w3.org/" target="_blank">World Wide Web Consortium (W3C)</a>.</p>
+  </div>
+</body>
+</html>`,
+      3: `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Thực hành CSS nội tuyến</title>
+</head>
+<body>
+  <!-- Nhiệm vụ Nhóm 4: Thẻ h1 màu xanh (blue), cỡ chữ 26px -->
+  <h1 style="color: blue; font-size: 26px;">Tiêu đề được định dạng bằng CSS nội tuyến</h1>
+  <p style="color: green; font-style: italic;">Đoạn văn bản này cũng sử dụng CSS nội tuyến.</p>
+</body>
+</html>`
+    };
+
+    function loadLabTemplate(num) {
+      document.getElementById('lab-editor').value = labTemplates[num];
+      runLabCode();
+      showToast(`📂 Đã nạp Mẫu thực hành số ${num}`, 'info');
+    }
+
+    function runLabCode() {
+      const code = document.getElementById('lab-editor').value;
+      const iframe = document.getElementById('lab-preview');
+      iframe.srcdoc = code;
+    }
+
+    // ==================== 7. TAB 5: ĐẤU TRƯỜNG QUIZ ====================
+    const quizData = [
+      {
+        q: 'Câu 1: Từ viết tắt CSS là gì và mục đích chính của CSS trong thiết kế web là gì?',
+        options: [
+          'Cascading Style Sheets – Dùng để định dạng bố cục và hình thức trình bày trang web',
+          'Computer Style System – Dùng để tạo cấu trúc nội dung văn bản thay thế HTML',
+          'Creative Sheet Style – Dùng để lập trình xử lý cơ sở dữ liệu máy chủ',
+          'Cascading Script Sheets – Dùng để tạo hiệu ứng âm thanh cho trang web'
+        ],
+        correct: 0,
+        explain: 'CSS (Cascading Style Sheets) là tập hợp các mẫu định dạng viết độc lập với mã HTML để định dạng hình thức, bố cục trang web.'
+      },
+      {
+        q: 'Câu 2: Để thiết lập CSS áp dụng đồng thời cho nhiều trang web trong một website, ta nên dùng cách nào?',
+        options: [
+          'CSS nội tuyến (Inline CSS)',
+          'CSS trong (Internal CSS)',
+          'CSS ngoài (External CSS) liên kết qua thẻ <link>',
+          'Viết trực tiếp vào thuộc tính thẻ <body>'
+        ],
+        correct: 2,
+        explain: 'CSS ngoài lưu trong tệp .css riêng biệt và liên kết với nhiều trang HTML qua thẻ <link> trong phần <head>, giúp đồng bộ toàn website.'
+      },
+      {
+        q: 'Câu 3: Mẫu định dạng CSS nào sau đây viết ĐÚNG cú pháp tổng quát?',
+        options: [
+          'h1 (color = red; font-size = 20px;)',
+          'h1 {color: red; font-size: 20px;}',
+          '{h1: color=red; font-size=20px}',
+          'h1 [color: red, font-size: 20px]'
+        ],
+        correct: 1,
+        explain: 'Cú pháp chuẩn của CSS: Bộ_chọn { thuộc_tính: giá_trị; } đặt trong cặp ngoặc nhọn { } và phân cách bởi dấu chấm phẩy (;).'
+      },
+      {
+        q: 'Câu 4: Phát biểu nào sau đây nêu ĐÚNG vai trò và ý nghĩa của việc sử dụng CSS trong thiết kế trang web?',
+        options: [
+          'Giúp tách biệt phần nội dung (HTML) và phần trình bày hình thức (CSS), dễ bảo trì và đồng bộ giao diện',
+          'Thay thế hoàn toàn ngôn ngữ HTML để xây dựng cấu trúc văn bản và liên kết siêu văn bản',
+          'Chỉ có tác dụng định dạng cho duy nhất một thẻ tiêu đề trong một trang web đơn lẻ',
+          'Làm tăng dung lượng mã nguồn HTML vì phải lặp lại định dạng ở từng thẻ riêng biệt'
+        ],
+        correct: 0,
+        explain: 'CSS tách việc tạo trang web thành 2 phần độc lập: nội dung (HTML) và hình thức (CSS), giúp thiết lập một lần, dùng nhiều lần, thống nhất và dễ bảo trì.'
+      },
+      {
+        q: 'Câu 5: Ý nghĩa của mẫu định dạng "h1, h2, h3 {border: 2px solid red;}" là gì?',
+        options: [
+          'Chỉ thẻ h1 có viền đỏ nét đứt dày 2px',
+          'Các thẻ h1, h2, h3 có nền màu đỏ dày 2px',
+          'Các phần tử h1, h2, h3 có khung viền màu đỏ, nét liền, độ dày 2px',
+          'Tạo đường gạch chân màu đỏ cho h1, h2, h3'
+        ],
+        correct: 2,
+        explain: 'Bộ chọn gộp h1, h2, h3 áp dụng chung thuộc tính border: 2px (độ dày) solid (nét liền) red (màu đỏ).'
+      },
+      {
+        q: 'Câu 6: Thuộc tính nào dùng để tạo đường viền là những dấu chấm liền nhau trong CSS?',
+        options: [
+          'border-style: solid;',
+          'border-style: dotted;',
+          'border-color: dotted;',
+          'text-indent: dotted;'
+        ],
+        correct: 1,
+        explain: 'Theo kiến thức SGK: border-style: dotted tạo đường viền là những dấu chấm liền nhau, còn solid là đường đậm liền nét.'
+      }
+    ];
+
+    let currentQuizIdx = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    // Hàm escape ký tự đặc biệt để hiển thị thẻ HTML dạng văn bản an toàn trong Quiz
+    function escapeHTML(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderQuiz() {
+      const item = quizData[currentQuizIdx];
+      quizAnswered = false;
+      document.getElementById('quiz-progress').textContent = `${currentQuizIdx + 1}/${quizData.length}`;
+      document.getElementById('quiz-question').textContent = item.q;
+      document.getElementById('quiz-explanation').classList.add('hidden');
+      document.getElementById('quiz-next-btn').classList.add('hidden');
+
+      const optContainer = document.getElementById('quiz-options');
+      optContainer.innerHTML = item.options.map((opt, idx) => `
+        <button onclick="selectQuizOption(${idx}, this)" class="quiz-opt-btn p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-sky-400 text-left text-xs sm:text-sm font-medium transition flex items-start gap-3">
+          <span class="w-6 h-6 rounded-lg bg-slate-200 dark:bg-slate-800 font-bold text-xs flex items-center justify-center shrink-0">${String.fromCharCode(65 + idx)}</span>
+          <span>${escapeHTML(opt)}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectQuizOption(idx, btn) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const item = quizData[currentQuizIdx];
+      const allBtns = document.querySelectorAll('.quiz-opt-btn');
+
+      if (idx === item.correct) {
+        btn.className = 'quiz-opt-btn p-4 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-left text-xs sm:text-sm font-bold text-emerald-400 flex items-start gap-3';
+        quizScore += 10;
+        document.getElementById('quiz-score').textContent = quizScore;
+        const targetGroup = parseInt(document.getElementById('quiz-target-group').value, 10);
+        updateGroupScore(targetGroup, 10);
+      } else {
+        btn.className = 'quiz-opt-btn p-4 rounded-xl border-2 border-rose-500 bg-rose-500/20 text-left text-xs sm:text-sm font-bold text-rose-400 flex items-start gap-3';
+        allBtns[item.correct].className = 'quiz-opt-btn p-4 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-left text-xs sm:text-sm font-bold text-emerald-400 flex items-start gap-3';
+        showToast('❌ Chưa chính xác! Xem giải thích bên dưới nhé.', 'error');
+      }
+
+      const expBox = document.getElementById('quiz-explanation');
+      expBox.innerHTML = `💡 <strong>Giải thích kiến thức:</strong> ${item.explain}`;
+      expBox.classList.remove('hidden');
+
+      const nextBtn = document.getElementById('quiz-next-btn');
+      nextBtn.textContent = currentQuizIdx < quizData.length - 1 ? 'Câu tiếp theo →' : 'Xem bảng vinh danh 🏆';
+      nextBtn.classList.remove('hidden');
+    }
+
+    function nextQuizQuestion() {
+      if (currentQuizIdx < quizData.length - 1) {
+        currentQuizIdx++;
+        renderQuiz();
+      } else {
+        document.getElementById('quiz-container').classList.add('hidden');
+        document.getElementById('quiz-summary').classList.remove('hidden');
+        document.getElementById('quiz-final-text').textContent = `Tổng điểm phần thi trắc nghiệm: ${quizScore}/${quizData.length * 10} điểm.`;
+
+        const sorted = [...groups].sort((a, b) => b.score - a.score);
+        document.getElementById('final-podium').innerHTML = sorted.map((g, i) => `
+          <div class="p-4 rounded-2xl border ${i === 0 ? 'border-amber-400 bg-amber-500/15' : 'border-slate-700 bg-slate-800/60'}">
+            <div class="text-xl mb-1">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '🎖️'}</div>
+            <div class="font-bold text-sm">${g.name}</div>
+            <div class="font-mono font-extrabold text-lg text-sky-400 mt-1">${g.score}đ</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function restartQuiz() {
+      currentQuizIdx = 0;
+      quizScore = 0;
+      document.getElementById('quiz-score').textContent = '0';
+      document.getElementById('quiz-summary').classList.add('hidden');
+      document.getElementById('quiz-container').classList.remove('hidden');
+      renderQuiz();
+    }
+
+    // ==================== 8. TAB 6: TỔNG KẾT BÀI HỌC ====================
+    function copyLessonSummary() {
+      const summaryText = `TÓM TẮT BÀI 13: KHÁI NIỆM VÀ VAI TRÒ CỦA CSS (TIN HỌC 12 - KNTT)
+1. Khái niệm: CSS (Cascading Style Sheets) là tập hợp các mẫu định dạng viết độc lập với mã HTML, dùng để định dạng hình thức cho các phần tử HTML.
+2. Cấu trúc tổng quát: Bộ_chọn { thuộc_tính_1: giá_trị_1; thuộc_tính_2: giá_trị_2; }
+3. 3 Cách thiết lập CSS:
+   - CSS trong (Internal): Đặt trong cặp thẻ <style> ở phần <head> (áp dụng cho 1 trang web).
+   - CSS ngoài (External): Đặt trong tệp .css riêng, liên kết qua thẻ <link> (áp dụng cho nhiều trang web).
+   - CSS nội tuyến (Inline): Đặt trong thuộc tính style="..." của thẻ mở HTML (áp dụng cho 1 thẻ duy nhất).
+4. Vai trò: Tách biệt nội dung (HTML) và hình thức (CSS), tạo sự thống nhất, chuyên nghiệp, nhanh chóng và dễ bảo trì.`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = summaryText;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 Đã sao chép toàn bộ tóm tắt Bài 13 vào bộ nhớ tạm!', 'success');
+      } catch (err) {
+        showToast('⚠️ Không thể sao chép tự động, vui lòng bôi đen văn bản.', 'warning');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function resetAllFlashcards() {
+      document.querySelectorAll('.flashcard').forEach(card => {
+        card.classList.remove('flipped');
+      });
+      showToast('🃏 Đã úp lại toàn bộ thẻ ghi nhớ!', 'info');
+    }
+
+    function updateSelfChecklist() {
+      const checkboxes = document.querySelectorAll('.self-check-box');
+      const total = checkboxes.length;
+      let checkedCount = 0;
+      checkboxes.forEach(cb => {
+        if (cb.checked) checkedCount++;
+      });
+
+      const percent = Math.round((checkedCount / total) * 100);
+      document.getElementById('checklist-percent-badge').textContent = `${percent}% Hoàn thành`;
+      document.getElementById('checklist-progress-bar').style.width = `${percent}%`;
+
+      const congratsBox = document.getElementById('checklist-congrats');
+      if (percent === 100) {
+        congratsBox.classList.remove('hidden');
+        showToast('🏆 Xuất sắc! Em đã hoàn thành 100% mục tiêu Bài 13!', 'success');
+      } else {
+        congratsBox.classList.add('hidden');
+      }
+    }
+
+    function openLabWithHistoryCSS() {
+      switchTab(4);
+      loadLabTemplate(2);
+    }
+
+    // Khởi tạo ứng dụng khi tải trang
+    window.addEventListener('DOMContentLoaded', () => {
+      renderScoreboard();
+      loadLabTemplate(1);
+      renderQuiz();
+    });
+  </script>
+</body>
+</html>
